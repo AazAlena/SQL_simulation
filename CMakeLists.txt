@@ -11,7 +11,8 @@ set(CMAKE_CXX_EXTENSIONS OFF)
 # Список исходных файлов
 set(SOURCES
     src/main.cpp
-    src/hello.cpp
+    src/csv.cpp
+    src/sql.cpp
 )
 
 # Исполняемый файл
