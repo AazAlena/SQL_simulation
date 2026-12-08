@@ -3,19 +3,21 @@
 #include <iostream>
 #include <string>
 
-int main() {
-    sqlsim::SqlEngine engine;
+using namespace std;
 
-    std::string line;
-    while (true) {
-        std::cout << "SQL> " << std::flush;
-        if (!std::getline(std::cin, line)) {
-            std::cout << '\n';
-            break; // конец ввода (EOF)
-        }
-        if (!engine.execute(line)) {
-            break; // exit/quit
-        }
-    }
-    return 0;
+int main() {
+	sqlsim::SqlEngine engine;
+
+	string line;
+	while (true) {
+		cout << "SQL> " << flush;
+		if (!getline(cin, line)) {
+			cout << '\n';
+			break; // конец ввода (EOF)
+		}
+		if (!engine.execute(line)) {
+			break; // exit/quit
+		}
+	}
+	return 0;
 }
