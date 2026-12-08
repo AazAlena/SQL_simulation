@@ -11,7 +11,7 @@
 
 ```
 SQL_simulation/
-├── CMakeLists.txt              # настройка сборки (CMake >= 3.10, C++17)
+├── CMakeLists.txt              # сборка, тесты и упаковка (CMake >= 3.10, C++17)
 ├── include/
 │   └── sqlsim/
 │       ├── csv.h               # классы Table и CsvReader
@@ -20,26 +20,33 @@ SQL_simulation/
 │   ├── main.cpp                # главный цикл REPL
 │   ├── csv.cpp                 # чтение и печать CSV
 │   └── sql.cpp                 # разбор и выполнение команд
-└── tests/
-    └── data/
-        └── students.csv        # тестовые данные
+├── tests/
+│   ├── cli_tests.py            # CLI-тесты (запускаются через ctest)
+│   └── data/
+│       └── students.csv        # тестовые данные
+└── .github/workflows/          # CI (push) и Release (теги v*)
 ```
 
-## Сборка (out-of-source)
+## Быстрый старт
 
 ```bash
-cmake -S . -B build      # конфигурация (создаёт каталог build/)
-cmake --build build      # компиляция
-```
-
-## Запуск
-
-```bash
+cmake -S . -B build
+cmake --build build
 ./build/sqlsim
 ```
 
-Программа запускает интерактивный цикл с приглашением `SQL>`. Для выхода —
-команда `exit` (или `quit`), либо Ctrl+D (конец ввода).
+Программа запускает интерактивный цикл с приглашением `SQL>`. Введите запрос,
+например `SELECT name, score FROM tests/data/students.csv WHERE grade = 5`.
+Для выхода — `exit` (или `quit`), либо Ctrl+D (конец ввода).
+
+## Тесты
+
+```bash
+ctest --test-dir build --output-on-failure
+```
+
+Тесты также запускаются автоматически в GitHub Actions при каждом пуше
+(см. `.github/workflows/ci.yml`).
 
 ## Поддерживаемый синтаксис
 
@@ -66,6 +73,18 @@ name,grade,score,enrolled
 Alice,5,4.5,2026-01-15
 Bob,4,3.8,2026-02-20
 Carol,5,4.9,2026-03-05
+David,3,3.2,2026-01-08
+Eva,4,4.0,2026-02-14
+Frank,2,2.7,2026-03-21
+Grace,5,4.85,2026-01-30
+Henry,1,2.0,2026-04-02
+Ivy,4,3.95,2026-02-05
+Jack,3,3.5,2026-03-18
+"Kim, Jr.",5,4.75,2026-01-22
+Liam,2,2.9,2026-04-11
+Mia,4,4.25,2026-02-27
+Noah,3,3.6,2026-03-09
+Olivia,5,4.95,2026-01-03
 ```
 
 ```sql
@@ -86,6 +105,15 @@ SELECT name FROM tests/data/students.csv WHERE grade = 4 OR grade = 5 AND score 
 Первая строка файла — заголовок (имена колонок), остальные строки — данные.
 Парсер учитывает кавычки: запятая внутри кавычек не разделяет поля, а `""`
 внутри кавычек означает литеральную кавычку.
+
+## Дистрибутив
+
+```bash
+cpack --config build/CPackConfig.cmake -B dist
+```
+
+Готовый архив появится в `dist/`. При пуше тега `v*` GitHub Actions собирает
+дистрибутивы для Linux и Windows и публикует их в GitHub Release.
 
 ## Ограничения
 
