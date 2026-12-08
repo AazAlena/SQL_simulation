@@ -8,26 +8,7 @@
 
 namespace sqlsim {
 
-std::string toLower(std::string s) {
-    for (char& c : s) {
-        if (c >= 'A' && c <= 'Z') {
-            c = static_cast<char>(c + ('a' - 'A'));
-        }
-    }
-    return s;
-}
-
-std::vector<std::string> tokenize(const std::string& command) {
-    std::vector<std::string> tokens;
-    std::stringstream ss(command);
-    std::string token;
-    while (ss >> token) {
-        tokens.push_back(token);
-    }
-    return tokens;
-}
-
-bool isNumber(const std::string& s) {
+bool Condition::isNumber(const std::string& s) {
     if (s.empty()) {
         return false;
     }
@@ -50,7 +31,8 @@ bool isNumber(const std::string& s) {
     return hasDigit;
 }
 
-bool compare(const std::string& a, const std::string& op, const std::string& b) {
+bool Condition::compare(const std::string& a, const std::string& op,
+                        const std::string& b) {
     if (isNumber(a) && isNumber(b)) {
         const double x = std::stod(a);
         const double y = std::stod(b);
@@ -71,9 +53,56 @@ bool compare(const std::string& a, const std::string& op, const std::string& b) 
     return false; // неизвестный оператор
 }
 
-namespace {
-// Проверяет, что строка состоит только из цифр (неотрицательное целое).
-bool isNonNegativeInteger(const std::string& s) {
+bool Condition::isValidOperator(const std::string& op) {
+    return op == "=" || op == "!=" || op == "<" ||
+           op == ">" || op == "<=" || op == ">=";
+}
+
+bool Condition::matches(const std::string& cell) const {
+    return compare(cell, op, value);
+}
+
+bool SelectQuery::matches(const std::vector<std::string>& row,
+                          const std::vector<int>& conditionColumns) const {
+    bool group = true; // результат текущей AND-группы
+    for (size_t i = 0; i < conditions.size(); ++i) {
+        if (i > 0 && combiners[i - 1] == LogicOp::Or) {
+            if (group) {
+                return true; // хотя бы одна AND-группа уже дала true
+            }
+            group = true; // начинаем новую группу
+        }
+        const int idx = conditionColumns[i];
+        if (idx < 0 || idx >= static_cast<int>(row.size())) {
+            throw std::invalid_argument("неполная строка данных");
+        }
+        if (!conditions[i].matches(row[idx])) {
+            group = false;
+        }
+    }
+    return group;
+}
+
+std::string SqlEngine::toLower(std::string s) {
+    for (char& c : s) {
+        if (c >= 'A' && c <= 'Z') {
+            c = static_cast<char>(c + ('a' - 'A'));
+        }
+    }
+    return s;
+}
+
+std::vector<std::string> SqlEngine::tokenize(const std::string& command) {
+    std::vector<std::string> tokens;
+    std::stringstream ss(command);
+    std::string token;
+    while (ss >> token) {
+        tokens.push_back(token);
+    }
+    return tokens;
+}
+
+bool SqlEngine::isNonNegativeInteger(const std::string& s) {
     if (s.empty()) {
         return false;
     }
@@ -84,37 +113,6 @@ bool isNonNegativeInteger(const std::string& s) {
     }
     return true;
 }
-
-// Проверяет, что оператор сравнения поддерживается.
-bool isValidOperator(const std::string& op) {
-    return op == "=" || op == "!=" || op == "<" ||
-           op == ">" || op == "<=" || op == ">=";
-}
-
-// Проверяет условие WHERE для строки с учётом приоритета AND > OR.
-// Условивя разбиваются на OR-группы, внутри каждой группы выполняется AND.
-bool evaluateWhere(const std::vector<std::string>& row,
-                   const SelectQuery& q,
-                   const std::vector<int>& condCols) {
-    bool group = true; // результат текущей AND-группы
-    for (size_t i = 0; i < q.conditions.size(); ++i) {
-        if (i > 0 && q.combiners[i - 1] == LogicOp::Or) {
-            if (group) {
-                return true; // хотя бы одна AND-группа уже дала true
-            }
-            group = true; // начинаем новую группу
-        }
-        const int idx = condCols[i];
-        if (idx < 0 || idx >= static_cast<int>(row.size())) {
-            throw std::invalid_argument("неполная строка данных");
-        }
-        if (!compare(row[idx], q.conditions[i].op, q.conditions[i].value)) {
-            group = false;
-        }
-    }
-    return group;
-}
-} // namespace
 
 SelectQuery SqlEngine::parseSelect(const std::vector<std::string>& tokens) const {
     SelectQuery q;
@@ -206,7 +204,7 @@ SelectQuery SqlEngine::parseSelect(const std::vector<std::string>& tokens) const
                 throw std::invalid_argument("неполное условие WHERE");
             }
             Condition c{tokens[i], tokens[i + 1], tokens[i + 2]};
-            if (!isValidOperator(c.op)) {
+            if (!Condition::isValidOperator(c.op)) {
                 throw std::invalid_argument("неизвестный оператор: " + c.op);
             }
             i += 3;
@@ -266,7 +264,7 @@ void SqlEngine::executeSelect(const SelectQuery& q) const {
     std::vector<int> condCols;
     condCols.reserve(q.conditions.size());
     for (const auto& c : q.conditions) {
-        if (!isValidOperator(c.op)) {
+        if (!Condition::isValidOperator(c.op)) {
             throw std::invalid_argument("неизвестный оператор: " + c.op);
         }
         const int idx = table.columnIndex(c.column);
@@ -279,7 +277,7 @@ void SqlEngine::executeSelect(const SelectQuery& q) const {
     // Фильтрация строк по WHERE.
     std::vector<std::vector<std::string>> result;
     for (const auto& row : table.rows()) {
-        if (q.conditions.empty() || evaluateWhere(row, q, condCols)) {
+        if (q.matches(row, condCols)) {
             result.push_back(row);
         }
     }
